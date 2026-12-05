@@ -1,6 +1,6 @@
 {
   "name": "log-your-time",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Aplicación de escritorio para monitoreo de tiempo",
   "main": "./out/main/index.js",
   "type": "module",
@@ -32,7 +32,9 @@
     "asarUnpack": [
       "node_modules/get-windows/main"
     ],
+    "buildDependenciesFromSource": true,
     "mac": {
+      "minimumSystemVersion": "12.0.0",
       "icon": "assets/icon.png",
       "category": "public.app-category.productivity",
       "target": [
@@ -85,10 +87,11 @@
     "preview": "electron-vite preview",
     "test": "node --test --test-concurrency=1",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=35 --test-coverage-functions=90 --test-concurrency=1",
-    "pack": "npm run build && electron-builder --mac --dir --publish never",
+    "pack": "npm run build && cross-env MACOSX_DEPLOYMENT_TARGET=12.0 electron-builder --mac --dir --publish never && npm run compatibility:verify",
     "dist": "npm run dist:mac",
-    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:mac": "npm run build && cross-env MACOSX_DEPLOYMENT_TARGET=12.0 electron-builder --mac --publish never && npm run compatibility:verify",
     "release:verify": "node scripts/verify-mac-release.mjs",
+    "compatibility:verify": "node scripts/check-macos-compatibility.mjs",
     "release": "npm test && npm run dist:mac && npm run release:verify"
   },
   "dependencies": {

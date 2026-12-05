@@ -2,6 +2,12 @@ name: Generar instalador macOS de pruebas
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-test.yml'
+      - 'resources/entitlements.mac.test.plist'
+      - 'scripts/smoke-packaged-mac.mjs'
 
 permissions:
   contents: read
@@ -12,9 +18,18 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
       VITE_API_URL: ${{ vars.MAC_PROTOTYPE_API_URL || 'https://backend.logyourtime.com/api' }}
       VITE_MAC_TEST_BUILD: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -28,25 +43,34 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Generar DMG y ZIP sin certificado Apple
-        run: npx --no-install electron-builder --mac --publish never -c.mac.identity=- -c.mac.forceCodeSigning=false -c.mac.notarize=false
-      - name: Comprobar instaladores Intel y Apple Silicon
+        run: npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.forceCodeSigning=false -c.mac.notarize=false -c.mac.entitlements=resources/entitlements.mac.test.plist -c.mac.entitlementsInherit=resources/entitlements.mac.test.plist
+      - name: Verificar compatibilidad de todos los binarios con macOS 12 y posteriores
+        run: npm run compatibility:verify -- ${{ matrix.arch }}
+      - name: Comprobar instalador de la arquitectura nativa
         shell: bash
         run: |
           set -euo pipefail
           VERSION=$(node -p 'require("./package.json").version')
-          for arch in x64 arm64; do
-            test -s "release/LogYourTime-${VERSION}-${arch}.dmg"
-            test -s "release/LogYourTime-${VERSION}-${arch}.zip"
-          done
+          test -s "release/LogYourTime-${VERSION}-${{ matrix.arch }}.dmg"
+          test -s "release/LogYourTime-${VERSION}-${{ matrix.arch }}.zip"
+      - name: Verificar firma y abrir la aplicación extraída del DMG
+        run: node scripts/smoke-packaged-mac.mjs ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
-          name: LogYourTime-macOS-pruebas
+          name: LogYourTime-macOS-pruebas-${{ matrix.arch }}
           if-no-files-found: error
           path: |
             release/*.dmg
             release/*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LogYourTime-macOS-diagnostico-${{ matrix.arch }}
+          path: release/smoke-*.log
+          if-no-files-found: ignore
 
   upload-r2:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     env:
@@ -60,7 +84,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: LogYourTime-macOS-pruebas
+          pattern: LogYourTime-macOS-pruebas-*
+          merge-multiple: true
           path: installers
       - uses: actions/setup-python@v5
         with:

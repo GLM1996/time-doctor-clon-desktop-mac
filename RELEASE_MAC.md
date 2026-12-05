@@ -8,6 +8,19 @@ Comprueba `git remote -v` antes de publicar desde otra copia.
 
 ## Instaladores
 
+El objetivo mínimo es macOS 12 Monterey, incluyendo macOS 13 Ventura, para
+Intel y Apple Silicon. Electron 43 admite este objetivo; antes de cambiar de
+versión mayor hay que revisar sus requisitos de sistema. Los módulos nativos
+se recompilan desde fuentes con MACOSX_DEPLOYMENT_TARGET=12.0.
+`npm run compatibility:verify` inspecciona el Info.plist y todos los binarios
+Mach-O de ambas aplicaciones, incluidas las dependencias y helpers; rechaza
+cualquier binario que requiera un sistema posterior al objetivo. No basta con
+cambiar el Info.plist. Si una dependencia precompilada falla esta comprobación,
+hay que sustituirla o recompilarla antes de distribuir el instalador.
+Los workflows de pruebas y distribución ejecutan esta comprobación antes de
+subir archivos. La comprobación requiere macOS con otool y no sustituye probar
+la instalación, permisos y seguimiento en Monterey y Ventura reales.
+
 `npm ci`, `npm test` y `npm run dist:mac` en un Mac generan DMG y ZIP
 para Intel (x64) y Apple Silicon (arm64). Los ZIP son necesarios para las
 actualizaciones. `npm run release:verify` comprueba versión, tamaño y SHA-512
@@ -83,6 +96,16 @@ selecciona main y confirma Run workflow. No requiere tags ni secretos Apple.
 Utiliza los cuatro secretos R2 ya configurados. Genera DMG y ZIP para ambas
 arquitecturas con firma ad hoc local, sin certificado Developer ID ni notarización.
 Las actualizaciones automáticas quedan desactivadas en esta compilación.
+
+El instalador de pruebas usa `resources/entitlements.mac.test.plist`, que permite
+cargar Electron Framework con firma ad hoc y conserva Hardened Runtime. El
+archivo de permisos de producción permanece separado. Cada arquitectura se
+compila en un runner nativo; antes de subir los DMG se comprueban los requisitos
+de macOS, se extrae la aplicación del DMG, se valida su firma y se exige que abra
+la ventana y permanezca ejecutándose al menos 20 segundos. Los logs se guardan
+como artifacts de diagnóstico. Esta prueba usa macOS 15 y no certifica por sí
+sola el funcionamiento en Ventura: hay que probar allí el instalador nuevo.
+Los cambios al workflow de pruebas en main también generan una compilación.
 
 Descarga el artifact LogYourTime-macOS-pruebas del workflow o usa:
 - https://downloads.logyourtime.com/mac/testing/LogYourTime-arm64.dmg
