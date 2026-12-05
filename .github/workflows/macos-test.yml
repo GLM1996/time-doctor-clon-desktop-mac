@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: macos-test
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -103,7 +103,7 @@ jobs:
             test -n "${!key}" || { echo "Falta configuración: $key"; exit 1; }
           done
           [[ "$R2_ENDPOINT" == https://* ]] || exit 1
-          DEST="s3://${R2_BUCKET}/mac/testing/"
+          DEST="s3://${R2_BUCKET}/mac/"
           aws s3 cp installers/ "${DEST}build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}/" --recursive --exclude '*' --include '*.dmg' --include '*.zip' --endpoint-url "$R2_ENDPOINT" --only-show-errors
           shopt -s nullglob
           for arch in arm64 x64; do
@@ -112,5 +112,5 @@ jobs:
             aws s3 cp "${files[0]}" "${DEST}LogYourTime-${arch}.dmg" --endpoint-url "$R2_ENDPOINT" --cache-control 'no-store' --only-show-errors
           done
           echo '### Instaladores de pruebas' >> "$GITHUB_STEP_SUMMARY"
-          echo '- Apple Silicon: https://downloads.logyourtime.com/mac/testing/LogYourTime-arm64.dmg' >> "$GITHUB_STEP_SUMMARY"
-          echo '- Intel: https://downloads.logyourtime.com/mac/testing/LogYourTime-x64.dmg' >> "$GITHUB_STEP_SUMMARY"
+          echo '- Apple Silicon: https://downloads.logyourtime.com/mac/LogYourTime-arm64.dmg' >> "$GITHUB_STEP_SUMMARY"
+          echo '- Intel: https://downloads.logyourtime.com/mac/LogYourTime-x64.dmg' >> "$GITHUB_STEP_SUMMARY"

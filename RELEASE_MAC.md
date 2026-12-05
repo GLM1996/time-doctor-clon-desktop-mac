@@ -105,11 +105,16 @@ de macOS, se extrae la aplicación del DMG, se valida su firma y se exige que ab
 la ventana y permanezca ejecutándose al menos 20 segundos. Los logs se guardan
 como artifacts de diagnóstico. Esta prueba usa macOS 15 y no certifica por sí
 sola el funcionamiento en Ventura: hay que probar allí el instalador nuevo.
-Los cambios al workflow de pruebas en main también generan una compilación.
+Los cambios al workflow de pruebas en main también generan una compilación;
+la compilación más reciente cancela las anteriores para evitar publicaciones
+obsoletas. Por decisión de distribución, estos instaladores se publican en
+`mac/`, fuera de `testing/`, y reemplazan los enlaces de descarga de la web.
+Siguen siendo builds de pruebas con firma ad hoc y sin notarización; no publican
+`latest-mac.yml` y no habilitan actualizaciones automáticas.
 
 Descarga el artifact LogYourTime-macOS-pruebas del workflow o usa:
-- https://downloads.logyourtime.com/mac/testing/LogYourTime-arm64.dmg
-- https://downloads.logyourtime.com/mac/testing/LogYourTime-x64.dmg
+- https://downloads.logyourtime.com/mac/LogYourTime-arm64.dmg
+- https://downloads.logyourtime.com/mac/LogYourTime-x64.dmg
 
 Los enlaces existen después de completar el job upload-r2. macOS puede bloquear
 la apertura: después de intentar abrir la app, usa Ajustes del Sistema > Privacidad

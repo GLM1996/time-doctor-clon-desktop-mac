@@ -28,4 +28,7 @@ test('ad hoc test signing grants library validation exception without changing p
   assert.ok(build < smoke && smoke < upload);
   assert.deepEqual(workflow.jobs.build.strategy.matrix.include.map(row => row.arch).sort(), ['arm64', 'x64']);
   assert.equal(workflow.jobs['upload-r2'].needs, 'build');
+  const publish = workflow.jobs['upload-r2'].steps.find(step => step.run?.includes('DEST='));
+  assert.match(publish.run, /DEST="s3:\/\/\$\{R2_BUCKET\}\/mac\/"/);
+  assert.doesNotMatch(publish.run, /\/testing\//);
 });
