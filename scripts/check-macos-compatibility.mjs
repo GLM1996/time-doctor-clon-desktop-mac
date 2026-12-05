@@ -4,8 +4,15 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export function deploymentVersions(output) {
-  return [...output.matchAll(/cmd LC_(?:BUILD_VERSION|VERSION_MIN_MACOSX)\b([\s\S]*?)(?=Load command|$)/g)]
-    .flatMap(match => [...match[1].matchAll(/^\s*(?:minos|version)\s+(\d+(?:\.\d+){0,2})\s*$/gm)].map(value => value[1]));
+  return [...output.matchAll(/cmd LC_(BUILD_VERSION|VERSION_MIN_MACOSX)\b([\s\S]*?)(?=Load command|$)/g)]
+    .flatMap(match => {
+      // LC_BUILD_VERSION also contains compiler/tool versions. Only minos is the deployment target.
+      const pattern = match[1] === 'BUILD_VERSION'
+        ? /^\s*minos\s+(\d+(?:\.\d+){0,2})\s*$/m
+        : /^\s*version\s+(\d+(?:\.\d+){0,2})\s*$/m;
+      const version = match[2].match(pattern);
+      return version ? [version[1]] : [];
+    });
 }
 
 export function newerThan(version, maximum) {

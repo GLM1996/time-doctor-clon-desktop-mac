@@ -8,6 +8,9 @@ test('checks deployment targets for every slice, ignoring SDK and dylib versions
  platform 1
     minos 12.0
       sdk 15.0
+   ntools 1
+     tool LD
+  version 23.0
 Load command 2
       cmd LC_LOAD_DYLIB
   current version 100.0.0

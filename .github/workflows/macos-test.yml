@@ -43,7 +43,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Generar DMG y ZIP sin certificado Apple
-        run: npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.forceCodeSigning=false -c.mac.notarize=false -c.mac.entitlements=resources/entitlements.mac.test.plist -c.mac.entitlementsInherit=resources/entitlements.mac.test.plist
+        run: npx --no-install electron-builder --mac dmg zip --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.forceCodeSigning=false -c.mac.notarize=false -c.mac.entitlements=resources/entitlements.mac.test.plist -c.mac.entitlementsInherit=resources/entitlements.mac.test.plist
       - name: Verificar compatibilidad de todos los binarios con macOS 12 y posteriores
         run: npm run compatibility:verify -- ${{ matrix.arch }}
       - name: Comprobar instalador de la arquitectura nativa
