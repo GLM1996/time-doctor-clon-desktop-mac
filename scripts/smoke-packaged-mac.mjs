@@ -55,7 +55,7 @@ try {
   if (granted !== 'true') throw new Error('Falta el permiso necesario para cargar Electron Framework con firma ad hoc.');
   report(`Firma, framework y permisos verificados: ${arch}`);
   const executable = path.join(app, 'Contents/MacOS/LogYourTime');
-  execFileSync('/usr/bin/lipo', ['-verify_arch', arch === 'x64' ? 'x86_64' : 'arm64', executable]);
+  execFileSync('/usr/bin/lipo', [executable, '-verify_arch', arch === 'x64' ? 'x86_64' : 'arm64']);
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   child = spawn(executable, [`--user-data-dir=${path.join(temporary, 'profile')}`, '--enable-logging=stderr'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
