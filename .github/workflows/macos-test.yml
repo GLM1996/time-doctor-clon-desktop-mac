@@ -8,6 +8,7 @@ on:
       - '.github/workflows/macos-test.yml'
       - 'resources/entitlements.mac.test.plist'
       - 'scripts/smoke-packaged-mac.mjs'
+      - 'scripts/check-macos-compatibility.mjs'
 
 permissions:
   contents: read

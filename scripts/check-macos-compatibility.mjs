@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +33,20 @@ function* files(root) {
   }
 }
 
+function loadCommands(file) {
+  // otool interprets a trailing '(GPU)' / '(Renderer)' as an archive member.
+  // Inspect an identical copy with a plain name instead of changing the signed app.
+  if (!file.endsWith(')')) return execFileSync('/usr/bin/otool', ['-l', file], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'logyourtime-otool-'));
+  try {
+    const copy = path.join(directory, 'binary');
+    fs.copyFileSync(file, copy);
+    return execFileSync('/usr/bin/otool', ['-l', copy], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 export function verify(root = 'release', arch) {
   if (process.platform !== 'darwin') throw new Error('La verificación de binarios requiere macOS y otool.');
   const maximum = JSON.parse(fs.readFileSync('package.json', 'utf8')).build.mac.minimumSystemVersion;
@@ -48,7 +63,7 @@ export function verify(root = 'release', arch) {
       const header = Buffer.alloc(4);
       try { fs.readSync(fd, header, 0, 4, 0); } finally { fs.closeSync(fd); }
       if (!magic.has(header.toString('hex'))) continue;
-      const versions = deploymentVersions(execFileSync('/usr/bin/otool', ['-l', file], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
+      const versions = deploymentVersions(loadCommands(file));
       if (!versions.length) throw new Error(`${file}: no se pudo determinar la versión mínima de macOS`);
       for (const version of versions) {
         if (newerThan(version, maximum)) throw new Error(`${file}: requiere macOS ${version}; máximo permitido ${maximum}`);
