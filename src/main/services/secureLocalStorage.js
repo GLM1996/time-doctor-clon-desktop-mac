@@ -7,7 +7,7 @@ import {
   encryptOfflineBuffer,
   isEncryptedBuffer,
 } from './offlineCrypto.js';
-import { cleanupAtomicTempFiles } from './localDataRecovery.js';
+import { writeDurableAtomicFile } from './localDataRecovery.js';
 
 const KEY_PREFIX = 'safe:';
 
@@ -45,15 +45,7 @@ class SecureLocalStorage {
   }
 
   _atomicWrite(filePath, data) {
-    const tempPath = `${filePath}.${process.pid}.tmp`;
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    cleanupAtomicTempFiles(filePath);
-    try {
-      fs.writeFileSync(tempPath, data, { mode: 0o600 });
-      fs.renameSync(tempPath, filePath);
-    } finally {
-      if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
-    }
+    writeDurableAtomicFile(filePath, data);
   }
 
   writeBuffer(filePath, value) {

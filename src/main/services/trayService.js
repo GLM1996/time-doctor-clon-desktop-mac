@@ -3,6 +3,7 @@ import { deflateSync } from 'node:zlib';
 
 import logger from '../utils/logger.js';
 import { authStore } from './store.js';
+import activityBarService from './activityBarService.js';
 import timerService from './timerService.js';
 import { getTrayState, TRAY_STATES } from './trayStatus.js';
 
@@ -57,6 +58,15 @@ class TrayService {
       },
       { type: 'separator' },
       { label: 'Abrir LogYourTime', click: () => this.showWindow() },
+      {
+        label: 'Mostrar barra de actividad', type: 'checkbox',
+        checked: activityBarService.getSetting().enabled,
+        click: (item) => { activityBarService.setEnabled(item.checked); this.refresh(); },
+      },
+      {
+        label: 'Restablecer barra en pantalla principal',
+        click: () => { activityBarService.resetAndShow(); this.refresh(); },
+      },
       { type: 'separator' },
       {
         label: 'Salir de LogYourTime',

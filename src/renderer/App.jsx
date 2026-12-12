@@ -19,6 +19,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import ActivityBarPreference from './components/ActivityBarPreference.jsx';
 import StatusBadge from "./components/StatusBadge.jsx";
 import { UpdateNotice } from "./components/TimerNotices.jsx";
 import useAutoUpdater from "./hooks/useAutoUpdater.js";
@@ -776,6 +777,7 @@ function PreferencesView() {
         </header>
 
         <div className="space-y-4 p-5 sm:p-6">
+          <ActivityBarPreference />
           <div className="flex items-start justify-between gap-5 rounded-2xl border border-[#ded9cd] bg-white px-4 py-4">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#3f423b]">Iniciar con macOS</p>

@@ -26,6 +26,7 @@ function setup() {
     configService: { getConfig: () => ({}), setTrackingActive() {}, startSync() {}, stopSync() {} },
     apiClient: { isConnected: true, get: async () => ({ data: { capabilities: { sessionEvents: 1 } } }) }, logger: { info() {}, warn() {}, error() {}, debug() {} },
     activityService: { getSnapshot: () => ({}), stop() {}, replaceSessionId() {} }, screenshotService: { stop() {}, async replaceSessionId() {} },
+    dismissInactivityAlert() {},
     IPC_CHANNELS: { EVENT_SESSION_CLOSED: 'closed' },
   });
   vm.runInContext(source, context);

@@ -1,3 +1,4 @@
+import { dismissInactivityAlert } from './inactivityAlert.js';
 import { describeSessionSyncError } from './sessionSyncErrors.js';
 import { openSessionJournal } from './sessionJournalRecovery.js';
 import { authStore } from './store.js';
@@ -70,7 +71,6 @@ class TimerService {
     this.syncState = 'idle';
     this.lastSyncAt = null;
     this.lastSyncError = null;
-    this.journalRecoveryWarning = null;
     this.statusListeners = new Set();
     this.pendingSessionsPath = path.join(
       app.getPath('userData'),
@@ -94,8 +94,8 @@ class TimerService {
         filePath: journalPath,
         storage: secureLocalStorage,
         onRecovery: recoveryPath => {
-          this.journalRecoveryWarning = 'El registro local estaba dañado. Puedes iniciar nuevas sesiones. Se conservó una copia para revisar el tiempo pendiente de sincronizar: ' + path.basename(recoveryPath);
-          logger.warn(this.journalRecoveryWarning);
+          // Recovery diagnostics belong in internal logs, never in the timer UI.
+          logger.warn('Registro local recuperado; copia conservada para revisión: ' + path.basename(recoveryPath));
         },
       });
       this.sessionJournal = journal;
@@ -156,6 +156,7 @@ class TimerService {
       this._resetSessionState();
       throw error;
     }
+    dismissInactivityAlert();
     this._notifyStatusChange();
     this._notifySyncUpdate();
     this._requestSessionSync();
@@ -1034,6 +1035,11 @@ class TimerService {
   _notifyStatusChange() {
     const status = this.getStatus();
 
+    // Starts from another window must be adopted immediately by every renderer.
+    this._notifyUI(IPC_CHANNELS.EVENT_TIMER_UPDATE, {
+      ...status, sessionStarted: status.isRunning === true,
+    });
+
     this.statusListeners.forEach(listener => {
       try {
         listener(status);
@@ -1185,7 +1191,6 @@ class TimerService {
       pendingTotal: this.pendingSessions.length + eventCount + pendingActivity + pendingScreenshots,
       lastSyncAt: this.lastSyncAt,
       lastError: this.lastSyncError,
-      recoveryWarning: this.journalRecoveryWarning || null,
     };
   }
 

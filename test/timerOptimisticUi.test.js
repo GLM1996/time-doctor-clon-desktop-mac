@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileObservedElapsed } from '../src/renderer/hooks/useTimerSession.js';
+import { reconcileObservedElapsed, shouldAcceptTimerUpdate } from '../src/renderer/hooks/useTimerSession.js';
+
+test('a renderer adopts a start from another window but rejects delayed closed-session ticks', () => {
+  const state = { activeId: null, closing: false, closedIds: new Set(['closed']) };
+  assert.equal(shouldAcceptTimerUpdate(state, { sessionStarted: true, isRunning: true, trackingId: 'new' }), true);
+  assert.equal(shouldAcceptTimerUpdate(state, { sessionStarted: true, isRunning: true, trackingId: 'closed' }), false);
+  assert.equal(shouldAcceptTimerUpdate(state, { isRunning: true, trackingId: 'closed' }), false);
+  assert.equal(shouldAcceptTimerUpdate({ ...state, closing: true }, { sessionStarted: true, isRunning: true, trackingId: 'new' }), false);
+});
 
 test('a delayed acknowledgement cannot move the displayed counter backwards', () => {
   assert.equal(reconcileObservedElapsed(10,9,false),10);
