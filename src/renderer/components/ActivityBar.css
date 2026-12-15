@@ -1,0 +1,16 @@
+html:has(.activity-bar), body:has(.activity-bar) { min-height: 0; margin: 0; overflow: hidden; background: #22241f; }
+.activity-bar { height: 44px; width: 100%; display: flex; align-items: center; gap: 5px; padding: 0 7px; color: #f7f3ea; background: #22241f; border: 1px solid #45483f; box-sizing: border-box; font: 12px system-ui, sans-serif; user-select: none; }
+.activity-bar-grip { display: flex; align-items: center; align-self: stretch; padding: 0 3px; color: #aaa69c; -webkit-app-region: drag; cursor: move; }
+.activity-bar button { -webkit-app-region: no-drag; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 5px; }
+.activity-bar button:hover { background: #3b3e35; }
+.activity-bar button:focus-visible { outline: 2px solid #d8b98c; outline-offset: -2px; }
+.activity-bar button:disabled { cursor: wait; opacity: .5; }
+.activity-bar-control, .activity-bar-close { height: 30px; width: 30px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.activity-bar-label { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; height: 32px; padding: 0 5px; text-align: left; }
+.activity-bar-label > span:not(.activity-bar-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: #aaa69c; flex-shrink: 0; }
+.activity-bar-dot.is-active { background: #4ade80; box-shadow: 0 0 7px #4ade8030; }
+.activity-bar-dot.has-error { background: #f2aa8c; }
+.activity-bar-offline { color: #e2c18e; font-size: 10px; }
+.activity-bar-time { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .03em; padding: 0 7px; }
+.activity-bar-close { color: #aaa69c !important; }

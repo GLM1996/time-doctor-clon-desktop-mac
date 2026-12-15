@@ -1,3 +1,5 @@
+import { beginInactivityClosure, cancelInactivityClosure, clearInactivityWarning,
+  finishInactivityClosure, updateInactivityWarning, isInactivityWarningPending } from './inactivityAlert.js';
 import { hasMacAccessibilityPermission, macActiveWindowOptions } from './macPermissionsService.js';
 import { activeWindow } from 'get-windows';
 import { performance } from 'node:perf_hooks';
@@ -151,6 +153,7 @@ class ActivityService {
   }
 
   stop() {
+    clearInactivityWarning();
     if (!this.isMonitoring) {
       return;
     }
@@ -359,7 +362,10 @@ class ActivityService {
     });
 
     if (idleState.phase === 'active') {
-      if (idleState.shouldResetWarning) this._sendIdleCountdown(0);
+      if (idleState.shouldResetWarning) {
+        this._sendIdleCountdown(0);
+        clearInactivityWarning();
+      }
       this.idleStartTime = null;
       this.warningSent = false;
       return;
@@ -380,8 +386,6 @@ class ActivityService {
         this.desktopNotificationsEnabled &&
         this.inactivityAlertEnabled
       ) {
-        this._bringWindowToFront();
-
         this._notifyUser('idle-warning', {
           message:
             '¿Sigues ahí? La jornada se cerrará automáticamente si no se detecta actividad.',
@@ -390,7 +394,13 @@ class ActivityService {
       }
     }
 
+    const showAlert = this.desktopNotificationsEnabled && this.inactivityAlertEnabled;
     if (!idleState.shouldClose) {
+      if (showAlert && this.warningSent) {
+        updateInactivityWarning(idleState.secondsUntilClose, macActiveWindowOptions());
+      } else if (this.warningSent) {
+        clearInactivityWarning();
+      }
       return;
     }
 
@@ -398,15 +408,8 @@ class ActivityService {
       `🚫 Cierre automático por inactividad: ${idleDuration}s.`
     );
 
-    if (
-      this.desktopNotificationsEnabled &&
-      this.inactivityAlertEnabled
-    ) {
-      this._notifyUser('idle-close', {
-        message:
-          'Tu jornada fue cerrada automáticamente por inactividad.'
-      });
-    }
+    const closingAlert = showAlert ? beginInactivityClosure(macActiveWindowOptions()) : null;
+    const workSelection = timerService.workSelection;
 
     /*
      * Detenemos primero este servicio para evitar múltiples
@@ -420,15 +423,32 @@ class ActivityService {
         'Cierre automático por inactividad'
       )
       .then(() => {
+        finishInactivityClosure(closingAlert, workSelection);
+        if (showAlert) {
+          this._notifyUser('idle-close', { message: 'Tu jornada fue cerrada automáticamente por inactividad.' });
+        }
         logger.info(
           '✅ Jornada cerrada automáticamente por inactividad.'
         );
       })
       .catch(error => {
+        cancelInactivityClosure(closingAlert);
         logger.error(
           `❌ Error cerrando jornada por inactividad: ${error.message}`
         );
       });
+  }
+
+  confirmPresence() {
+    if (!this.isMonitoring || !isInactivityWarningPending()) {
+      return { success: false, message: 'El aviso ya no está activo.' };
+    }
+    this.idleStartTime = null;
+    this.warningSent = false;
+    this.systemIdleTime = 0;
+    this._sendIdleCountdown(0);
+    clearInactivityWarning();
+    return { success: true };
   }
 
   async _updateActiveWindowName() {
@@ -469,78 +489,6 @@ class ActivityService {
         `No se pudo obtener la ventana activa: ${error.message}`
       );
     }
-  }
-
-  _bringWindowToFront() {
-    BrowserWindow.getAllWindows().forEach(window => {
-      if (window.isDestroyed()) {
-        return;
-      }
-
-      const wasMinimized = window.isMinimized();
-      const wasVisible = window.isVisible();
-
-      logger.info(
-        `Aviso de inactividad: mostrando ventana ` +
-        `(visible=${wasVisible}, minimizada=${wasMinimized}, enfocada=${window.isFocused()}).`
-      );
-
-      if (wasMinimized) {
-        window.restore();
-      }
-
-      // Subimos la ventana antes de mostrarla. En Windows, focus() puede ser
-      // rechazado cuando otra aplicacion (por ejemplo Zoom a pantalla completa)
-      // tiene el primer plano, por eso reforzamos tambien el orden Z.
-      window.setAlwaysOnTop(true, 'screen-saver');
-      window.show();
-
-      if (!wasVisible || wasMinimized) {
-        window.center();
-      }
-
-      const requestForeground = () => {
-        if (window.isDestroyed()) {
-          return;
-        }
-
-        if (window.isMinimized()) {
-          window.restore();
-        }
-
-        window.show();
-        window.moveTop();
-        window.focus();
-      };
-
-      requestForeground();
-      window.flashFrame(true);
-
-      // Windows limita el robo de foco entre procesos. Dos reintentos cortos
-      // cubren el cambio de estado de una ventana maximizada o en fullscreen.
-      [250, 1000].forEach(delay => {
-        setTimeout(requestForeground, delay).unref?.();
-      });
-
-      setTimeout(() => {
-        if (!window.isDestroyed()) {
-          logger.info(
-            `Aviso de inactividad: estado final de ventana ` +
-            `(visible=${window.isVisible()}, minimizada=${window.isMinimized()}, ` +
-            `enfocada=${window.isFocused()}, sobre-otras=${window.isAlwaysOnTop()}).`
-          );
-        }
-      }, 1500).unref?.();
-
-      // El modo superior es temporal para no dejar LogYourTime por encima de
-      // otras aplicaciones una vez que el usuario ya pudo ver la advertencia.
-      setTimeout(() => {
-        if (!window.isDestroyed()) {
-          window.setAlwaysOnTop(false);
-          window.flashFrame(false);
-        }
-      }, 15000).unref?.();
-    });
   }
 
   _sendIdleCountdown(idleDuration) {

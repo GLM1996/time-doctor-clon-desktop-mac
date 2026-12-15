@@ -67,6 +67,7 @@ export function createMainWindow({
     webPreferences: {
       preload: preloadPath,
 
+      backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

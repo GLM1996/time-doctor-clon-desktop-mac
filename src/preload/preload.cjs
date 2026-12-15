@@ -31,6 +31,13 @@ const ALLOWED_SEND_CHANNELS = [
  * una respuesta del proceso principal.
  */
 const ALLOWED_INVOKE_CHANNELS = [
+  'app:inactivity-warning-visible',
+  'app:dismiss-inactivity-alert',
+  'app:confirm-presence',
+  'app:get-activity-bar-setting',
+  'app:set-activity-bar-setting',
+  'app:activity-bar-control',
+  'app:open-main-window',
   'app:get-version',
   'app:get-platform',
   'app:open-external',
@@ -71,6 +78,8 @@ const ALLOWED_INVOKE_CHANNELS = [
  * al renderer.
  */
 const ALLOWED_RECEIVE_CHANNELS = [
+  'event:activity-bar-status',
+  'event:activity-bar-setting',
   'event:notification',
   'event:timer-update',
   'event:sync-update',
@@ -201,6 +210,15 @@ function on(channel, callback) {
   };
 }
 
+let inactivityAlert;
+const inactivityAlertListeners = new Set();
+if (window.location && new URLSearchParams(window.location.search).get('inactivityAlert') === '1') {
+  ipcRenderer.on('event:inactivity-alert', (_event, data) => {
+    inactivityAlert = data;
+    inactivityAlertListeners.forEach(listener => listener(data));
+  });
+}
+
 contextBridge.exposeInMainWorld(
   'electronAPI',
   {
@@ -211,6 +229,14 @@ contextBridge.exposeInMainWorld(
      * Métodos directos para que los componentes
      * no tengan que conocer los nombres de canales.
      */
+    onInactivityAlert: (listener) => {
+      inactivityAlertListeners.add(listener);
+      if (inactivityAlert) listener(inactivityAlert);
+      return () => inactivityAlertListeners.delete(listener);
+    },
+    confirmPresence: () => invoke('app:confirm-presence'),
+    reportInactivityWarningVisible: () => invoke('app:inactivity-warning-visible'),
+    dismissInactivityAlert: () => invoke('app:dismiss-inactivity-alert'),
     quitApp: () => {
       return send('app:quit');
     },
@@ -266,6 +292,10 @@ contextBridge.exposeInMainWorld(
       );
     },
 
+    getActivityBarSetting: () => invoke('app:get-activity-bar-setting'),
+    setActivityBarEnabled: (enabled) => invoke('app:set-activity-bar-setting', { enabled }),
+    controlActivityBar: () => invoke('app:activity-bar-control'),
+    openMainWindow: () => invoke('app:open-main-window'),
     getStartupSetting: () => invoke('app:get-startup-setting'),
 
     setStartupSetting: (enabled) => invoke('app:set-startup-setting', {
@@ -314,6 +344,8 @@ contextBridge.exposeInMainWorld(
     processScreenshotQueue: () => invoke('screenshot:process-queue'),
 
     events: {
+      onActivityBarStatus: (callback) => on('event:activity-bar-status', callback),
+      onActivityBarSetting: (callback) => on('event:activity-bar-setting', callback),
       onConnectionStatus: (callback) => on('event:connection-status', callback),
       onAuthExpired: (callback) => on('event:auth-expired', callback),
       onSessionClosed: (callback) => on('event:session-closed', callback),

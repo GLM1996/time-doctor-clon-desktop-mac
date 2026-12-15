@@ -46,6 +46,7 @@ class ScreenshotService {
     this.pendingQueue = [];
     this.processingPromise = null;
     this.capturePromise = null;
+    this.inactivityCapturePromise = null;
     this.jpegQuality = 80;
     this.maxWidth = 1920;
     this.maxHeight = 1080;
@@ -294,6 +295,40 @@ class ScreenshotService {
     };
     this.capturePromise = capture();
     try { return await this.capturePromise; } finally { this.capturePromise = null; }
+  }
+
+  async captureInactivityWarning(isVisible) {
+    const sessionId = timerService.getStatus().sessionId;
+    const canCapture = () => Boolean(sessionId && isVisible() &&
+      timerService.getStatus().sessionId === sessionId && shouldCaptureScreenshot({
+        serviceActive: this.isCapturing, timerStatus: timerService.getStatus(),
+      }));
+    if (!canCapture()) return false;
+    // Regular capture promises include network uploads. Do not let a slow upload
+    // delay this frame past the warning deadline, and never reuse an older frame.
+    if (this.inactivityCapturePromise) return false;
+    const capture = async () => {
+      const timestamp = trustedClock.date().toISOString();
+      const activity = activityService.getSnapshot();
+      const captures = await this._captureScreen();
+      if (!canCapture()) return false;
+      const captureId = randomUUID();
+      let saved = 0;
+      for (const screenCapture of captures) {
+        const metadata = buildScreenshotMetadata({
+          activity, capture: screenCapture, sessionId, timestamp, hostname: os.hostname(),
+        });
+        metadata.clientCaptureId = `inactivity-warning-${captureId}-${screenCapture.displayIndex}`;
+        if (await this._addToQueue('Captura al mostrar aviso de inactividad', screenCapture, metadata)) saved++;
+      }
+      this.lastCaptureAt = new Date(timestamp);
+      this._notifyStatus();
+      // Persist every monitor first. Network delays must not hold up the idle closure.
+      void this.processQueue().catch(error => logger.warn('Captura de inactividad pendiente: ' + error.message));
+      return saved > 0;
+    };
+    this.inactivityCapturePromise = capture();
+    try { return await this.inactivityCapturePromise; } finally { this.inactivityCapturePromise = null; }
   }
 
   async _performTakeAndSend(first) {

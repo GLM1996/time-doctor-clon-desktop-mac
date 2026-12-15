@@ -17,6 +17,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     env:
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
       VITE_API_URL: ${{ vars.MAC_PROTOTYPE_API_URL || 'https://backend.logyourtime.com/api' }}
       CSC_LINK: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
       CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}

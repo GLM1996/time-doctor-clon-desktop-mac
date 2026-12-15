@@ -214,6 +214,14 @@ export const credentialStore = {
 };
 
 export const appPreferenceStore = {
+  getActivityBarEnabled: () => store.get('settings', {})?.activityBarEnabled !== false,
+  setActivityBarEnabled: (enabled) => {
+    store.set('settings', { ...store.get('settings', {}), activityBarEnabled: enabled === true });
+  },
+  getActivityBarPosition: () => store.get('settings', {})?.activityBarPosition || null,
+  setActivityBarPosition: (position) => {
+    store.set('settings', { ...store.get('settings', {}), activityBarPosition: position });
+  },
   getStartWithWindows: () => store.get('settings', {})?.startWithWindows !== false,
   setStartWithWindows: (enabled) => {
     const settings = store.get('settings', {});

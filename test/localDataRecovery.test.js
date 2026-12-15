@@ -6,6 +6,7 @@ import os from 'node:os';
 import {
   cleanupAtomicTempFiles,
   quarantineLocalPath,
+  writeDurableAtomicFile,
 } from '../src/main/services/localDataRecovery.js';
 
 test('aparta archivos corruptos sin destruir su contenido', (context) => {
@@ -39,3 +40,41 @@ test('elimina solo temporales atomicos pertenecientes al archivo objetivo', (con
   assert.equal(fs.existsSync(unrelated), true);
   assert.equal(fs.existsSync(recovery), true);
 });
+
+function atomicFixture(context) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lyt-durable-'));
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const target = path.join(directory, 'session-events.json');
+  fs.writeFileSync(target, 'previous valid data');
+  return target;
+}
+
+test('flushes replacement data before publishing the new file', context => {
+  const target = atomicFixture(context);
+  const calls = [];
+  writeDurableAtomicFile(target, 'new complete data', {
+    ...fs,
+    fsyncSync(fd) { calls.push('flush'); fs.fsyncSync(fd); },
+    renameSync(from, to) {
+      calls.push('publish');
+      assert.equal(fs.readFileSync(target, 'utf8'), 'previous valid data');
+      fs.renameSync(from, to);
+    },
+  });
+  assert.deepEqual(calls, ['flush', 'publish']);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'new complete data');
+  assert.equal(fs.existsSync(target + '.' + process.pid + '.tmp'), false);
+});
+
+for (const operation of ['writeFileSync', 'fsyncSync', 'renameSync']) {
+  test('preserves the last valid file when ' + operation + ' fails', context => {
+    const target = atomicFixture(context);
+    const failure = new Error('disk failure');
+    assert.throws(() => writeDurableAtomicFile(target, 'replacement', {
+      ...fs,
+      [operation]() { throw failure; },
+    }), error => error === failure);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'previous valid data');
+    assert.equal(fs.existsSync(target + '.' + process.pid + '.tmp'), false);
+  });
+}

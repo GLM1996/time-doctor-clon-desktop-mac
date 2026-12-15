@@ -5,6 +5,7 @@ export function evaluateIdleState({
   autoCloseInactiveSeconds,
   idleStartTime,
   warningSent,
+  requiresConfirmation = false,
   now = Date.now(),
 }) {
   const idleSeconds = count(systemIdleTime);
@@ -13,7 +14,7 @@ export function evaluateIdleState({
   const closeAt = Math.max(1, count(autoCloseInactiveSeconds));
   const currentTime = finiteTime(now);
 
-  if (idleSeconds < threshold) {
+  if (idleSeconds < threshold && !requiresConfirmation) {
     return {
       phase: 'active',
       idleDuration: 0,

@@ -25,7 +25,6 @@ export default function useTimerSession({
   const [isLoading, setIsLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState("");
   const [error, setError] = useState("");
-  const [recoveryWarning, setRecoveryWarning] = useState("");
   const [lastResult, setLastResult] = useState(null);
   const sessionClosingRef = useRef(false);
   const activeSessionRef = useRef(null);
@@ -60,9 +59,9 @@ export default function useTimerSession({
 
         activeSessionRef.current = status?.trackingId || status?.sessionId || null;
         setIsRunning(Boolean(status?.isRunning));
-        setRecoveryWarning(status?.sync?.recoveryWarning || "");
         setObservedElapsed(status?.elapsedSeconds);
-        await loadTodayTotal();
+        // Summary requests must not hold the tracking controls disabled.
+        void loadTodayTotal();
       } catch (loadError) {
         reportRendererError("Error cargando estado inicial", loadError);
         if (active) {
@@ -83,13 +82,6 @@ export default function useTimerSession({
       active = false;
     };
   }, [apiAvailable, electronAPI, loadTodayTotal, setObservedElapsed]);
-
-  useEffect(() => {
-    if (!apiAvailable || !electronAPI.events.onSyncUpdate) return undefined;
-    return electronAPI.events.onSyncUpdate((status = {}) => {
-      if (mountedRef.current) setRecoveryWarning(status.recoveryWarning || "");
-    });
-  }, [apiAvailable, electronAPI, mountedRef]);
 
   useEffect(() => {
     if (!apiAvailable) return undefined;
@@ -140,14 +132,22 @@ export default function useTimerSession({
     return electronAPI.events.onTimerUpdate((data = {}) => {
       if (!mountedRef.current) return;
       if (data.refreshTodayTotal === true) void loadTodayTotal();
-      if (!shouldAcceptTimerUpdate({ closing: sessionClosingRef.current, activeId: activeSessionRef.current, starting: operationRef.current === 'start' }, data)) return;
+      if (!shouldAcceptTimerUpdate({ closing: sessionClosingRef.current, activeId: activeSessionRef.current, starting: operationRef.current === 'start', closedIds: closedSessionsRef.current }, data)) return;
+      const id = data.trackingId || data.sessionId;
+      const adopting = !activeSessionRef.current && data.sessionStarted === true;
+      if (adopting) {
+        activeSessionRef.current = id;
+        setLastResult(null);
+        setError('');
+        clearTransientStates();
+      }
       setIsRunning(Boolean(data.isRunning));
       setObservedElapsed(data.elapsedSeconds, {
-        allowDecrease: !data.isRunning,
+        allowDecrease: adopting || !data.isRunning,
       });
 
     });
-  }, [apiAvailable, electronAPI, loadTodayTotal, mountedRef, setObservedElapsed]);
+  }, [apiAvailable, electronAPI, loadTodayTotal, mountedRef, setObservedElapsed, clearTransientStates]);
 
   useEffect(() => {
     if (!apiAvailable || !electronAPI.events.onSessionSynced) return undefined;
@@ -256,7 +256,6 @@ export default function useTimerSession({
   return {
     elapsedSeconds,
     error,
-    recoveryWarning,
     isLoading,
     isRunning,
     lastResult,
@@ -290,9 +289,10 @@ function formatTime(seconds) {
     .join(":");
 }
 
-export function shouldAcceptTimerUpdate({ closing, activeId, starting }, data) {
+export function shouldAcceptTimerUpdate({ closing, activeId, starting, closedIds }, data) {
   if (closing) return false;
-  if (!activeId && !starting) return false;
   const id = data.trackingId || data.sessionId;
+  if (id && closedIds?.has(id)) return false;
+  if (!activeId && !starting && !(data.sessionStarted === true && data.isRunning && id)) return false;
   return !activeId || !id || activeId === id;
 }

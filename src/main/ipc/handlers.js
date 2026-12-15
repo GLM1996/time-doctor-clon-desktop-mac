@@ -1,3 +1,4 @@
+import { dismissInactivityAlert, dismissInactivityNotice, captureVisibleInactivityWarning } from '../services/inactivityAlert.js';
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 
 import { IPC_CHANNELS } from "./channels.js";
@@ -16,6 +17,8 @@ import crashReporterService from "../services/crashReporterService.js";
 import { persistAuthSession } from "../services/authPersistencePolicy.js";
 import { revokeRemoteSession } from "../services/remoteSessionCleanup.js";
 import windowsStartupService from "../services/windowsStartupService.js";
+import activityBarService from "../services/activityBarService.js";
+import activityService from "../services/activityService.js";
 import {
   normalizeBreakPayload,
   normalizeLoginPayload,
@@ -60,6 +63,21 @@ export function registerIpcHandlers({ onQuit } = {}) {
 }
 
 function registerAppHandlers() {
+  ipcMain.handle('app:inactivity-warning-visible', (event) => captureVisibleInactivityWarning(
+    event.sender, isVisible => screenshotService.captureInactivityWarning(isVisible),
+  ));
+  ipcMain.handle('app:dismiss-inactivity-alert', () => dismissInactivityNotice(
+    () => timerService.stop('manual', 'Jornada detenida por el usuario desde el aviso de inactividad.'),
+  ));
+  ipcMain.handle('app:confirm-presence', () => activityService.confirmPresence());
+  ipcMain.handle('app:get-activity-bar-setting', () => activityBarService.getSetting());
+  ipcMain.handle('app:set-activity-bar-setting', (_event, payload = {}) => {
+    const result = activityBarService.setEnabled(payload.enabled);
+    trayService.refresh();
+    return result;
+  });
+  ipcMain.handle('app:activity-bar-control', () => activityBarService.control());
+  ipcMain.handle('app:open-main-window', () => activityBarService.showMain());
   ipcMain.on(IPC_CHANNELS.APP_CONNECTION_HINT, (_event, payload = {}) => {
     try {
       connectionService.handleNetworkHint(payload?.online === true);
@@ -407,6 +425,7 @@ function registerAuthHandlers() {
 
   ipcMain.handle(IPC_CHANNELS.AUTH_LOGOUT, async () => {
     logger.info("Cerrando sesión.");
+    dismissInactivityAlert();
 
     return logoutSession({
       timer: timerService, store: authStore, api: apiClient, tray: trayService,

@@ -1,3 +1,4 @@
+import { dismissInactivityAlert } from './services/inactivityAlert.js';
 import { app, BrowserWindow, session, Menu } from 'electron';
 import { explainMacPermissions } from './services/macPermissionsService.js';
 import { createMainWindow } from './window.js';
@@ -8,6 +9,7 @@ import { appPreferenceStore, authStore } from './services/store.js';
 import apiClient from './services/apiClient.js';
 import timerService from './services/timerService.js';
 import trayService from './services/trayService.js';
+import activityBarService from './services/activityBarService.js';
 import connectionService from './services/connectionService.js';
 import screenshotService from './services/screenshotService.js';
 import captureRealtimeService from './services/captureRealtimeService.js';
@@ -155,6 +157,7 @@ if (!gotTheLock) {
       getMainWindow: () => mainWindow,
       onQuit: requestQuit,
     });
+    activityBarService.initialize();
     const syncPendingData = async () => {
       const timerStatus = timerService.getStatus();
       if (timerService.getSyncStatus().pendingTotal === 0 && !timerStatus.isOffline) {
@@ -172,6 +175,7 @@ if (!gotTheLock) {
       onHealthy: syncPendingData,
     });
     apiClient.onAuthExpired(() => {
+      dismissInactivityAlert();
       timerService.prepareForShutdown();
       trayService.refreshIdentity();
       BrowserWindow.getAllWindows().forEach((window) => {
@@ -199,9 +203,9 @@ if (!gotTheLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     for (const cleanup of [
-      () => timerService.prepareForShutdown(), () => screenshotService.destroy(),
+      () => dismissInactivityAlert(), () => timerService.prepareForShutdown(), () => screenshotService.destroy(),
       () => captureRealtimeService.destroy(), () => configService.destroy(),
-      () => autoUpdateService.destroy(), () => trayService.destroy(),
+      () => activityBarService.destroy(), () => autoUpdateService.destroy(), () => trayService.destroy(),
       () => connectionService.destroy(), () => browserDomainBridge.stop(),
       () => unsubscribeNativeBrowserCollector?.(), () => windowsBrowserUrlService.stop(),
     ]) {

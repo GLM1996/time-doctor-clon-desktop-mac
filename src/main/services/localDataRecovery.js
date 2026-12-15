@@ -22,3 +22,25 @@ export function cleanupAtomicTempFiles(targetPath) {
   }
   return deleted;
 }
+
+// Flush the complete replacement before publishing it. A failed write or flush
+// leaves the previous file intact and propagates the failure to the caller.
+export function writeDurableAtomicFile(filePath, data, filesystem = fs) {
+  const tempPath = filePath + '.' + process.pid + '.tmp';
+  filesystem.mkdirSync(path.dirname(filePath), { recursive: true });
+  let descriptor;
+  try {
+    descriptor = filesystem.openSync(tempPath, 'w', 0o600);
+    filesystem.writeFileSync(descriptor, data);
+    filesystem.fsyncSync(descriptor);
+    filesystem.closeSync(descriptor);
+    descriptor = undefined;
+    filesystem.renameSync(tempPath, filePath);
+  } finally {
+    try {
+      if (descriptor !== undefined) filesystem.closeSync(descriptor);
+    } finally {
+      if (filesystem.existsSync(tempPath)) filesystem.rmSync(tempPath, { force: true });
+    }
+  }
+}
