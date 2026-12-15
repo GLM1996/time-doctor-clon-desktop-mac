@@ -46,12 +46,12 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => {
         trustedClock.synchronize(response.headers?.['x-server-time'] || response.headers?.date, response.config?.clockRequestedAt);
-        this._setConnectionState(true);
+        if (!response.config?._connectivityProbe) this._setConnectionState(true);
         return response;
       },
       async (error) => {
         trustedClock.synchronize(error.response?.headers?.['x-server-time'] || error.response?.headers?.date, error.config?.clockRequestedAt);
-        this._setConnectionState(
+        if (!error.config?._connectivityProbe) this._setConnectionState(
           Boolean(error.response),
         );
         if (
@@ -181,7 +181,8 @@ class ApiClient {
   }
 
   _setConnectionState(connected) {
-    if (this.isConnected === connected) return;
+    // Every response is fresh evidence, even if the previous request also succeeded.
+    if (this.isConnected === connected && !connected) return;
     this.isConnected = connected;
     this.connectionListeners.forEach((listener) => {
       try {
@@ -221,7 +222,8 @@ class ApiClient {
       const response = await this.client.get(
         '/health',
         {
-          timeout: 5000,
+          timeout: 10000,
+          _connectivityProbe: true,
         },
       );
       return response.data.success === true;
