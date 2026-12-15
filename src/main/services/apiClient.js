@@ -5,6 +5,7 @@ import logger from '../utils/logger.js';
 import { authStore } from './store.js';
 import { shouldRevokeSessionAfterRefreshError } from './authRefreshPolicy.js';
 import { resolveApiBaseUrl } from './apiBaseUrl.js';
+import { describeNetworkError } from './networkPolicy.js';
 import { persistAuthSession } from './authPersistencePolicy.js';
 import { revokeRemoteSession } from './remoteSessionCleanup.js';
 
@@ -50,6 +51,8 @@ class ApiClient {
         return response;
       },
       async (error) => {
+        // A failed connection can surface as an AggregateError with an empty message.
+        if (!error.message) error.message = describeNetworkError(error);
         trustedClock.synchronize(error.response?.headers?.['x-server-time'] || error.response?.headers?.date, error.config?.clockRequestedAt);
         if (!error.config?._connectivityProbe) this._setConnectionState(
           Boolean(error.response),

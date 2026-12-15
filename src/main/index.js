@@ -1,4 +1,5 @@
 import './ipc/installIpcSenderGuard.js';
+import './services/installNetworkPolicy.js';
 import { dismissInactivityAlert } from './services/inactivityAlert.js';
 import { app, BrowserWindow, session, Menu } from 'electron';
 import { explainMacPermissions } from './services/macPermissionsService.js';
