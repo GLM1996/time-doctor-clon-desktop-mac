@@ -174,8 +174,9 @@ function registerAppHandlers() {
 function registerAuthHandlers() {
   ipcMain.handle(IPC_CHANNELS.AUTH_GET_SAVED_CREDENTIALS, async () => {
     const credentials = credentialStore.get();
+    // DESK-04: the password never goes back to the renderer.
     return credentials.email && credentials.password
-      ? { success: true, data: credentials }
+      ? { success: true, data: { email: credentials.email, hasSavedPassword: true } }
       : { success: true, data: null };
   });
 
@@ -260,7 +261,9 @@ function registerAuthHandlers() {
   ipcMain.handle(IPC_CHANNELS.AUTH_LOGIN, async (_event, payload = {}) => {
     try {
       const previousUser = authStore.getUser();
-      const { email, password, rememberCredentials } = normalizeLoginPayload(payload);
+      const { email, password: typedPassword, rememberCredentials, useSavedPassword } = normalizeLoginPayload(payload);
+      const saved = useSavedPassword && !typedPassword ? credentialStore.get() : null;
+      const password = typedPassword || (saved?.email === email ? saved.password || '' : '');
 
       if (!rememberCredentials) credentialStore.clear();
 

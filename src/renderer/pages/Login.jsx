@@ -25,6 +25,8 @@ function Login({ onLoginSuccess, appVersion }) {
   const [password, setPassword] =
     useState('');
   const [rememberCredentials, setRememberCredentials] = useState(false);
+  // DESK-04: the remembered password stays in the main process; the form only knows it exists.
+  const [usingSavedPassword, setUsingSavedPassword] = useState(false);
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -39,9 +41,9 @@ function Login({ onLoginSuccess, appVersion }) {
     window.electronAPI?.getSavedCredentials?.()
       .then((result) => {
         const credentials = result?.data;
-        if (!active || !credentials?.email || !credentials?.password) return;
+        if (!active || !credentials?.email || credentials?.hasSavedPassword !== true) return;
         setEmail(credentials.email);
-        setPassword(credentials.password);
+        setUsingSavedPassword(true);
         setRememberCredentials(true);
       })
       .catch((loadError) => {
@@ -57,11 +59,12 @@ function Login({ onLoginSuccess, appVersion }) {
   }, [email]);
 
   const canSubmit =
-    normalizedEmail.length > 0 && password.length > 0 &&
+    normalizedEmail.length > 0 && (password.length > 0 || usingSavedPassword) &&
     !isLoading;
 
   const handleEmailChange = (event) => {
     setEmail(event.target.value);
+    setUsingSavedPassword(false);
 
     if (error) {
       setError('');
@@ -70,6 +73,7 @@ function Login({ onLoginSuccess, appVersion }) {
 
   const handlePasswordChange = (event) => {
     setPassword(event.target.value);
+    setUsingSavedPassword(false);
 
     if (error) {
       setError('');
@@ -99,7 +103,7 @@ function Login({ onLoginSuccess, appVersion }) {
       return;
     }
 
-    if (!password) {
+    if (!password && !usingSavedPassword) {
       setError('Ingresa tu contraseña.');
 
       passwordInputRef.current?.focus();
@@ -128,6 +132,7 @@ function Login({ onLoginSuccess, appVersion }) {
             email: normalizedEmail,
             password,
             rememberCredentials,
+            useSavedPassword: usingSavedPassword && !password,
           });
 
       if (!result?.success) {
@@ -274,8 +279,8 @@ function Login({ onLoginSuccess, appVersion }) {
                 }
                 disabled={isLoading}
                 autoComplete="current-password"
-                placeholder="Ingresa tu contraseña"
-                required
+                placeholder={usingSavedPassword ? 'Contraseña guardada' : 'Ingresa tu contraseña'}
+                required={!usingSavedPassword}
                 className={`${inputClasses(
                   true,
                 )} pr-11`}
