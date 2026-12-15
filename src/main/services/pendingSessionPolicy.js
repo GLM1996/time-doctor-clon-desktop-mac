@@ -73,9 +73,11 @@ export function classifyPendingSessionError(error, pending) {
   return 'discard';
 }
 
-export function holdPendingSession(pending, error) {
+// A held session waits for a new login. heldAt protects it from pruning (DESK-03).
+export function holdPendingSession(pending, error, now = Date.now()) {
   return {
     ...pending,
+    heldAt: pending?.heldAt || new Date(Number(now)).toISOString(),
     nextRetryAt: null,
     lastError: error?.response?.data?.message || error?.message || String(error),
   };

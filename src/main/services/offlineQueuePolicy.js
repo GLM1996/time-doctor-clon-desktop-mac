@@ -10,21 +10,36 @@ export function normalizeRetryAt(value, now = Date.now()) {
   return new Date(timestamp).toISOString();
 }
 
-export function pruneOfflineQueue(items, {
+export function pruneOfflineQueue(items, options = {}) {
+  return pruneOfflineQueueDetailed(items, options).items;
+}
+
+// DESK-03: protected items (e.g. sessions held after a 401) are never pruned by age
+// or by the size limit. The report says how many items were dropped and how many
+// will expire within a day, so the caller can warn instead of losing work silently.
+export function pruneOfflineQueueDetailed(items, {
   now = Date.now(),
   maxOfflineDays = 7,
   maxItems = 1000,
   getTimestamp = item => item.createdAt,
+  isProtected = () => false,
 } = {}) {
   const retentionDays = Math.min(30, Math.max(1, Number(maxOfflineDays) || 7));
   const queueLimit = Math.min(10000, Math.max(1, Number(maxItems) || 1000));
   const oldestAllowed = now - retentionDays * 86400000;
-  return (Array.isArray(items) ? items : [])
-    .filter(item => {
-      const timestamp = new Date(getTimestamp(item) || 0).getTime();
-      return Number.isFinite(timestamp) && (now === null || timestamp >= oldestAllowed);
-    })
-    .slice(-queueLimit);
+  const list = Array.isArray(items) ? items : [];
+  let expiringSoon = 0;
+  const fresh = list.filter(item => {
+    if (isProtected(item)) return true;
+    const timestamp = new Date(getTimestamp(item) || 0).getTime();
+    const keep = Number.isFinite(timestamp) && (now === null || timestamp >= oldestAllowed);
+    if (keep && now !== null && timestamp < oldestAllowed + 86400000) expiringSoon += 1;
+    return keep;
+  });
+  const unprotected = fresh.filter(item => !isProtected(item));
+  const overflow = new Set(unprotected.slice(0, Math.max(0, unprotected.length - queueLimit)));
+  const kept = fresh.filter(item => !overflow.has(item));
+  return { items: kept, dropped: list.length - kept.length, expiringSoon };
 }
 
 export function linkOfflineSnapshots(items, localSessionId, remoteSessionId) {

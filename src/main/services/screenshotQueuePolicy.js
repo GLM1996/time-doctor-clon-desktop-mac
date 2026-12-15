@@ -70,9 +70,10 @@ export function evaluateScreenshotQueueItem(item, now = Date.now()) {
   if (Number.isFinite(retryAt) && retryAt > Number(now)) {
     return { action: 'wait', item: normalized, reason: 'backoff' };
   }
-  if (normalized.retryCount >= normalized.maxRetries) {
-    return { action: 'discard', item: normalized, reason: 'max-retries' };
-  }
+  // DESK-02: retryCount only grows on retryable failures (5xx, network), which can
+  // last longer than the backoff schedule while /health still answers. Valid
+  // captures are kept until they exceed maxOfflineDays (checked by the service),
+  // never discarded by attempt count.
   if (!normalized.filePath) {
     return { action: 'discard', item: normalized, reason: 'missing-file' };
   }

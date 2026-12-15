@@ -22,7 +22,7 @@ import {
   createOfflineSession,
   normalizeStopInput,
 } from './sessionPayloads.js';
-import { pruneOfflineQueue, reconcileQueueAfterProcessing } from './offlineQueuePolicy.js';
+import { pruneOfflineQueueDetailed, reconcileQueueAfterProcessing } from './offlineQueuePolicy.js';
 import {
   buildOfflineSessionPayload,
   buildStopBreakPayload,
@@ -67,6 +67,8 @@ class TimerService {
     this.currentDeviceInfo = null;
 
     this.pendingSessions = [];
+    this.discardedPendingSessions = 0;
+    this.expiringPendingSessions = 0;
     this.syncPendingPromise = null;
     this.syncState = 'idle';
     this.lastSyncAt = null;
@@ -823,7 +825,7 @@ class TimerService {
         if (action === 'retry') {
           remaining.push(schedulePendingSessionRetry(pending, error, trustedClock.now()));
         } else if (action === 'hold') {
-          remaining.push(holdPendingSession(pending, error));
+          remaining.push(holdPendingSession(pending, error, trustedClock.now()));
         }
 
         const identifier = pending.localId || pending.sessionId;
@@ -1171,12 +1173,25 @@ class TimerService {
   _prunePendingSessions() {
     if (!trustedClock.isReady()) return;
     const policy = this.getOfflinePolicy();
-    this.pendingSessions = pruneOfflineQueue(this.pendingSessions, {
+    const report = pruneOfflineQueueDetailed(this.pendingSessions, {
       now: trustedClock.now(),
       maxOfflineDays: policy.maxOfflineDays,
       maxItems: policy.maxPendingSessions,
-      getTimestamp: item => item.createdAt || item.endTime || item.startTime
+      getTimestamp: item => item.createdAt || item.endTime || item.startTime,
+      isProtected: item => Boolean(item?.heldAt),
     });
+    this.pendingSessions = report.items;
+    // DESK-03: never drop pending work silently.
+    if (report.dropped > 0) {
+      this.discardedPendingSessions += report.dropped;
+      logger.error(`Se descartaron ${report.dropped} operaciones pendientes por antigüedad o límite de la cola (total: ${this.discardedPendingSessions})`);
+    }
+    if (report.expiringSoon !== this.expiringPendingSessions) {
+      this.expiringPendingSessions = report.expiringSoon;
+      if (report.expiringSoon > 0) {
+        logger.warn(`${report.expiringSoon} operaciones pendientes se descartarán en menos de 24 h si no se sincronizan`);
+      }
+    }
   }
 
   getSyncStatus() {
@@ -1191,6 +1206,8 @@ class TimerService {
       pendingTotal: this.pendingSessions.length + eventCount + pendingActivity + pendingScreenshots,
       lastSyncAt: this.lastSyncAt,
       lastError: this.lastSyncError,
+      discardedSessions: this.discardedPendingSessions,
+      expiringSessions: this.expiringPendingSessions,
     };
   }
 

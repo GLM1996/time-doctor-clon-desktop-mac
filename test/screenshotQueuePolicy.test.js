@@ -34,7 +34,9 @@ test('la cola normalizada conserva una sola versión por identificador', () => {
 test('la evaluación distingue espera, descarte y subida', () => {
   const now = Date.parse('2026-08-13T12:00:00Z');
   assert.equal(evaluateScreenshotQueueItem({ filePath: 'one', nextRetryAt: '2026-08-13T12:01:00Z' }, now).action, 'wait');
-  assert.equal(evaluateScreenshotQueueItem({ filePath: 'one', retryCount: 5, maxRetries: 5 }, now).action, 'discard');
+  // DESK-02: el número de intentos ya no descarta una captura válida.
+  assert.equal(evaluateScreenshotQueueItem({ filePath: 'one', retryCount: 5, maxRetries: 5 }, now).action, 'upload');
+  assert.equal(evaluateScreenshotQueueItem({ filePath: 'one', retryCount: 50, maxRetries: 5 }, now).action, 'upload');
   assert.equal(evaluateScreenshotQueueItem({ filePath: null }, now).reason, 'missing-file');
   assert.equal(
     evaluateScreenshotQueueItem({ filePath: 'one', metadata: { sessionId: 'offline-one' } }, now).reason,

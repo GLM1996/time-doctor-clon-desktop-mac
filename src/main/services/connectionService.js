@@ -8,6 +8,8 @@ import { shouldApplyProbeResult } from './connectivityProbePolicy.js';
 
 const ONLINE_CHECK_INTERVAL = 30000;
 const OFFLINE_CHECK_INTERVAL = 10000;
+const CONFIRM_CHECK_INTERVAL = 3000;
+const FAILURES_BEFORE_OFFLINE = 3;
 
 class ConnectionService {
   constructor() {
@@ -20,6 +22,7 @@ class ConnectionService {
     this.onHealthy = null;
     this.runPendingSync = createSingleFlightRunner();
     this.signalRevision = 0;
+    this.failedChecks = 0;
   }
 
   start({ onReconnect, onHealthy } = {}) {
@@ -33,6 +36,7 @@ class ConnectionService {
     this.unsubscribeApi = apiClient.onConnectionChange(
       (connected) => {
         if (connected) {
+          this.failedChecks = 0;
           this.signalRevision += 1;
           this._setConnected(true, 'api');
           return;
@@ -71,7 +75,15 @@ class ConnectionService {
       return this.connected === true;
     }
     this.signalRevision += 1;
-    this._setConnected(connected, 'health');
+    if (connected) {
+      this.failedChecks = 0;
+      this._setConnected(true, 'health');
+    } else {
+      this.failedChecks += 1;
+      if (this.failedChecks >= FAILURES_BEFORE_OFFLINE) {
+        this._setConnected(false, 'health');
+      }
+    }
     if (connected && this.onHealthy) {
       this.runPendingSync(this.onHealthy).catch((error) => {
         logger.warn(`No se pudieron procesar datos pendientes durante el health check: ${error.message}`);
@@ -81,13 +93,7 @@ class ConnectionService {
   }
 
   handleNetworkHint(online) {
-    if (online === false) {
-      this.signalRevision += 1;
-      this._setConnected(false, 'renderer');
-      this._scheduleNextCheck();
-      return;
-    }
-
+    // OS network hints trigger verification; only server evidence changes status.
     this.checkNow();
   }
 
@@ -130,7 +136,9 @@ class ConnectionService {
     this._clearTimer();
     this.timer = setTimeout(
       () => this.checkNow(),
-      this.connected === false
+      this.failedChecks > 0 && this.connected !== false
+        ? CONFIRM_CHECK_INTERVAL
+        : this.connected === false
         ? OFFLINE_CHECK_INTERVAL
         : ONLINE_CHECK_INTERVAL,
     );

@@ -12,6 +12,7 @@ export function normalizeLoginPayload(payload) {
     email,
     password: password.length <= MAX_PASSWORD_LENGTH ? password : '',
     rememberCredentials: source.rememberCredentials === true,
+    useSavedPassword: source.useSavedPassword === true,
   };
 }
 

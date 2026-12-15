@@ -1,3 +1,5 @@
+import './ipc/installIpcSenderGuard.js';
+import './services/installNetworkPolicy.js';
 import { dismissInactivityAlert } from './services/inactivityAlert.js';
 import { app, BrowserWindow, session, Menu } from 'electron';
 import { explainMacPermissions } from './services/macPermissionsService.js';
@@ -22,6 +24,9 @@ import activityService from './services/activityService.js';
 import browserDomainBridge from './services/browserDomainBridge.js';
 import windowsBrowserUrlService from './services/windowsBrowserUrlService.js';
 import windowsStartupService from './services/windowsStartupService.js';
+
+import path from 'node:path';
+import secureLocalStorage from './services/secureLocalStorage.js';
 
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -74,6 +79,14 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     crashReporterService.start();
+    try {
+      // DESK-04: one-time migration of plaintext offline queues; afterwards plaintext is rejected.
+      const userData = app.getPath('userData');
+      secureLocalStorage.completeLegacyMigration(['activity-queue.json', 'pending-sessions.json',
+        'session-events.json', 'screenshot-queue.json'].map(name => path.join(userData, name)));
+    } catch (error) {
+      logger.warn(`Migración de almacenamiento local pendiente: ${error.message}`);
+    }
     windowsStartupService.setEnabled(appPreferenceStore.getStartWithWindows());
     if (app.isPackaged) {
       session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

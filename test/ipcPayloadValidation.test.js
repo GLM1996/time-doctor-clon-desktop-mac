@@ -21,6 +21,7 @@ test('login normalizes email and rejects oversized credentials', () => {
     email: 'user@example.com',
     password: 'secret',
     rememberCredentials: false,
+    useSavedPassword: false,
   });
   assert.equal(normalizeLoginPayload({ email: 'a@b.com', password: 'secret', rememberCredentials: true }).rememberCredentials, true);
   assert.equal(normalizeLoginPayload({ email: 'a@b.com', password: 'x'.repeat(1025) }).password, '');
